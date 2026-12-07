@@ -60,8 +60,6 @@ body {
   font-family: 'JetBrains Mono', monospace;
   margin-left: 0.3rem;
 }
-
-/* Ticker */
 .ticker-wrap {
   flex: 1;
   overflow: hidden;
@@ -70,7 +68,6 @@ body {
   border-radius: 6px;
   height: 36px;
   margin: 0 1rem;
-  position: relative;
   display: flex;
   align-items: center;
 }
@@ -100,7 +97,6 @@ body {
 .ticker-item .change.up { color: var(--green); }
 .ticker-item .change.down { color: var(--red); }
 
-/* Status */
 .status-bar {
   display: flex;
   align-items: center;
@@ -111,11 +107,8 @@ body {
   white-space: nowrap;
 }
 .status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--amber);
-  box-shadow: 0 0 8px var(--amber);
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--amber); box-shadow: 0 0 8px var(--amber);
 }
 .status-dot.connected { background: var(--green); box-shadow: 0 0 12px var(--green); animation: pulse 2s infinite; }
 .status-dot.error { background: var(--red); box-shadow: 0 0 10px var(--red); }
@@ -143,9 +136,6 @@ body {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 1rem 1.2rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
 }
 .summary-tile .label {
   font-size: 0.7rem;
@@ -164,8 +154,9 @@ body {
 }
 .summary-tile .value.small { font-size: 1.1rem; }
 .summary-tile .value.green { color: var(--green); }
+.summary-tile .value.red { color: var(--red); }
 
-/* ============ MAIN LAYOUT ============ */
+/* ============ DASHBOARD LAYOUT ============ */
 .dashboard-layout {
   display: grid;
   grid-template-columns: 1fr 340px;
@@ -174,11 +165,7 @@ body {
 }
 
 /* ============ MARKET FEED ============ */
-.markets-area {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
+.markets-area { display: flex; flex-direction: column; gap: 1rem; }
 .section-header {
   display: flex;
   justify-content: space-between;
@@ -190,15 +177,13 @@ body {
   font-weight: 700;
 }
 .legend {
-  display: flex;
-  gap: 1rem;
-  font-size: 0.75rem;
-  color: var(--muted);
+  display: flex; gap: 1rem;
+  font-size: 0.75rem; color: var(--muted);
 }
 .legend-item { display: flex; align-items: center; gap: 0.3rem; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.dot.hot { background: var(--red); }
-.dot.cold { background: var(--cyan); }
+.dot.bull { background: var(--green); }
+.dot.bear { background: var(--red); }
 .dot.neutral { background: var(--muted); }
 
 .market-grid {
@@ -221,41 +206,67 @@ body {
   border-color: var(--blue);
   box-shadow: 0 8px 30px -10px rgba(59, 130, 246, 0.3);
 }
-.market-card.anomaly {
-  border-color: var(--amber);
-  box-shadow: 0 0 20px -5px rgba(251, 191, 36, 0.4);
+.market-card.bull {
+  border-color: rgba(16, 185, 129, 0.4);
+  box-shadow: 0 0 20px -8px rgba(16, 185, 129, 0.3);
+}
+.market-card.bear {
+  border-color: rgba(239, 68, 68, 0.4);
+  box-shadow: 0 0 20px -8px rgba(239, 68, 68, 0.3);
 }
 
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 0.8rem;
+  margin-bottom: 0.6rem;
 }
 .card-symbol {
   font-family: 'Space Grotesk', sans-serif;
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: 1rem; font-weight: 700;
 }
 .card-sub {
-  font-size: 0.65rem;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-top: 0.1rem;
-  display: block;
+  font-size: 0.65rem; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.05em;
+  margin-top: 0.1rem; display: block;
 }
 .card-ticks {
-  font-size: 0.65rem;
-  color: var(--muted);
+  font-size: 0.65rem; color: var(--muted);
   background: var(--surface-2);
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
+  padding: 0.15rem 0.5rem; border-radius: 999px;
   font-family: 'JetBrains Mono', monospace;
   border: 1px solid var(--border);
 }
 
-/* Price Row */
+/* 🚨 SIGNAL SCORE BADGE */
+.card-score-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.6rem 0;
+  padding: 0.6rem 0.8rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.score-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-weight: 700;
+}
+.score-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.6rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.score-value.strong-bull { color: var(--green); text-shadow: 0 0 15px rgba(16, 185, 129, 0.4); }
+.score-value.strong-bear { color: var(--red); text-shadow: 0 0 15px rgba(239, 68, 68, 0.4); }
+.score-value.weak { color: var(--muted); }
+
+/* Price row */
 .card-price-row {
   display: flex;
   justify-content: space-between;
@@ -264,15 +275,12 @@ body {
 }
 .card-price {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 1.25rem;
-  font-weight: 800;
+  font-size: 1.1rem; font-weight: 800;
   color: var(--cyan);
-  letter-spacing: -0.02em;
 }
 .card-digit {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 1rem;
-  font-weight: 900;
+  font-size: 0.9rem; font-weight: 900;
   background: var(--surface-2);
   padding: 0.1rem 0.5rem;
   border-radius: 4px;
@@ -285,16 +293,11 @@ body {
 /* Sparkline */
 .sparkline-wrap {
   height: 36px;
-  margin-bottom: 0.8rem;
-  position: relative;
+  margin-bottom: 0.6rem;
 }
-.sparkline-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
+.sparkline-canvas { width: 100%; height: 100%; display: block; }
 
-/* Digit Table (Hot/Cold) */
+/* Digit hot/cold */
 .digit-table {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -307,42 +310,26 @@ body {
   padding: 0.5rem;
 }
 .digit-label {
-  font-size: 0.6rem;
-  font-weight: 700;
+  font-size: 0.6rem; font-weight: 700;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  text-transform: uppercase; letter-spacing: 0.05em;
   margin-bottom: 0.3rem;
 }
 .digit-col.hot .digit-label { color: var(--red); }
 .digit-col.cold .digit-label { color: var(--cyan); }
-.digit-values {
-  display: flex;
-  gap: 0.3rem;
-  flex-wrap: wrap;
-}
+.digit-values { display: flex; gap: 0.3rem; flex-wrap: wrap; }
 .digit-pill {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 0.05rem 0.35rem;
-  border-radius: 3px;
+  font-size: 0.7rem; font-weight: 700;
+  padding: 0.05rem 0.35rem; border-radius: 3px;
   background: rgba(255, 255, 255, 0.05);
 }
 .digit-col.hot .digit-pill { color: var(--red); }
 .digit-col.cold .digit-pill { color: var(--cyan); }
-.digit-empty {
-  font-size: 0.7rem;
-  color: var(--muted);
-  opacity: 0.6;
-}
+.digit-empty { font-size: 0.7rem; color: var(--muted); opacity: 0.6; }
 
 /* ============ SIDEBAR PANELS ============ */
-.sidebar-area {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
+.sidebar-area { display: flex; flex-direction: column; gap: 1.5rem; }
 .side-panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -351,100 +338,106 @@ body {
 }
 .side-panel h3 {
   font-family: 'Space Grotesk', sans-serif;
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: 1rem; font-weight: 700;
   margin-bottom: 0.4rem;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
+  display: flex; align-items: center; gap: 0.4rem;
 }
 .panel-desc {
-  font-size: 0.75rem;
-  color: var(--muted);
-  margin-bottom: 1rem;
-  line-height: 1.4;
+  font-size: 0.75rem; color: var(--muted);
+  margin-bottom: 1rem; line-height: 1.4;
 }
 
-/* VIX */
-.vix-container {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-.vix-bar-wrap {
-  flex: 1;
-  height: 12px;
-  background: var(--surface-2);
-  border-radius: 999px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-}
-.vix-bar {
-  height: 100%;
-  width: 0%;
-  background: linear-gradient(90deg, var(--green), var(--amber), var(--red));
-  transition: width 0.5s ease;
-}
-.vix-value {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 1.2rem;
-  font-weight: 800;
-  min-width: 50px;
-  text-align: right;
-}
-
-/* Momentum List */
-.momentum-list {
-  display: flex;
-  flex-direction: column;
+/* 🚨 CONFLUENCE RANKING */
+.ranking-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.rank-item {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
   gap: 0.6rem;
-}
-.momentum-item {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
+  padding: 0.5rem 0.6rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   font-size: 0.85rem;
 }
-.momentum-item .sym {
-  font-weight: 600;
+.rank-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 800; color: var(--muted);
+  text-align: center;
+}
+.rank-item:nth-child(1) .rank-num { color: var(--amber); }
+.rank-item:nth-child(2) .rank-num { color: #d1d5db; }
+.rank-item:nth-child(3) .rank-num { color: #b45309; }
+.rank-sym {
+  font-weight: 700;
   font-family: 'Space Grotesk', sans-serif;
 }
-.momentum-item .dir {
+.rank-score {
   font-family: 'JetBrains Mono', monospace;
-  font-weight: 700;
+  font-weight: 800;
   padding: 0.1rem 0.5rem;
   border-radius: 4px;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
 }
-.momentum-item .dir.bull { color: var(--green); background: rgba(16, 185, 129, 0.1); }
-.momentum-item .dir.bear { color: var(--red); background: rgba(239, 68, 68, 0.1); }
-.momentum-item .dir.neutral { color: var(--muted); background: rgba(255, 255, 255, 0.05); }
+.rank-score.bull { color: var(--green); background: rgba(16, 185, 129, 0.1); }
+.rank-score.bear { color: var(--red); background: rgba(239, 68, 68, 0.1); }
+.rank-score.neutral { color: var(--muted); background: rgba(255, 255, 255, 0.05); }
+.rank-empty, .risk-empty, .regime-empty {
+  font-size: 0.8rem; color: var(--muted);
+  text-align: center; padding: 1rem 0; opacity: 0.6;
+}
 
-/* Anomaly List */
-.anomaly-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-.anomaly-item {
-  background: rgba(251, 191, 36, 0.05);
-  border: 1px solid rgba(251, 191, 36, 0.3);
-  border-radius: 6px;
+/* 🚨 RISK WARNINGS */
+.risk-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.risk-item {
+  background: rgba(239, 68, 68, 0.05);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 8px;
   padding: 0.6rem 0.8rem;
   font-size: 0.8rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  display: flex; justify-content: space-between; align-items: center;
 }
-.anomaly-item .sym { font-weight: 700; font-family: 'Space Grotesk', sans-serif; }
-.anomaly-item .detail { font-family: 'JetBrains Mono', monospace; color: var(--amber); font-weight: 700; font-size: 0.75rem; }
-.anomaly-empty {
-  font-size: 0.8rem;
-  color: var(--muted);
-  text-align: center;
-  padding: 1rem 0;
-  opacity: 0.6;
+.risk-item.warn {
+  background: rgba(251, 191, 36, 0.05);
+  border-color: rgba(251, 191, 36, 0.3);
 }
+.risk-sym {
+  font-weight: 700;
+  font-family: 'Space Grotesk', sans-serif;
+}
+.risk-detail {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700; font-size: 0.75rem;
+  color: var(--red);
+}
+.risk-item.warn .risk-detail { color: var(--amber); }
+
+/* 🚨 REGIME LIST */
+.regime-list { display: flex; flex-direction: column; gap: 0.4rem; }
+.regime-item {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 0.82rem;
+  padding: 0.4rem 0.6rem;
+  background: var(--surface-2);
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+.regime-sym {
+  font-weight: 700;
+  font-family: 'Space Grotesk', sans-serif;
+}
+.regime-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 0.7rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.regime-badge.low { color: var(--green); background: rgba(16, 185, 129, 0.1); }
+.regime-badge.medium { color: var(--amber); background: rgba(251, 191, 36, 0.1); }
+.regime-badge.high { color: var(--red); background: rgba(239, 68, 68, 0.1); }
 
 /* ============ FOOTER ============ */
 .footer {
@@ -460,14 +453,8 @@ body {
 
 /* ============ RESPONSIVE ============ */
 @media (max-width: 1100px) {
-  .dashboard-layout {
-    grid-template-columns: 1fr;
-  }
-  .sidebar-area {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-  }
+  .dashboard-layout { grid-template-columns: 1fr; }
+  .sidebar-area { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 }
 @media (max-width: 768px) {
   .summary-grid { grid-template-columns: 1fr 1fr; }

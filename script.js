@@ -5,30 +5,33 @@
 const WS_URL = "wss://api.derivws.com/trading/v1/options/ws/public";
 
 const MARKETS = [
-  { symbol: "R_10",     name: "Volatility 10",      short: "V10",      decimals: 3 },
-  { symbol: "R_25",     name: "Volatility 25",      short: "V25",      decimals: 3 },
-  { symbol: "R_50",     name: "Volatility 50",      short: "V50",      decimals: 4 },
-  { symbol: "R_75",     name: "Volatility 75",      short: "V75",      decimals: 4 },
-  { symbol: "R_100",    name: "Volatility 100",     short: "V100",     decimals: 2 },
-  { symbol: "1HZ10V",   name: "Volatility 10 (1s)", short: "V10 1s",   decimals: 2 },
-  { symbol: "1HZ25V",   name: "Volatility 25 (1s)", short: "V25 1s",   decimals: 2 },
-  { symbol: "1HZ50V",   name: "Volatility 50 (1s)", short: "V50 1s",   decimals: 2 },
-  { symbol: "1HZ75V",   name: "Volatility 75 (1s)", short: "V75 1s",   decimals: 2 },
+  { symbol: "R_10",     name: "Volatility 10",       short: "V10",     decimals: 3 },
+  { symbol: "R_25",     name: "Volatility 25",       short: "V25",     decimals: 3 },
+  { symbol: "R_50",     name: "Volatility 50",       short: "V50",     decimals: 4 },
+  { symbol: "R_75",     name: "Volatility 75",       short: "V75",     decimals: 4 },
+  { symbol: "R_100",    name: "Volatility 100",      short: "V100",    decimals: 2 },
+  { symbol: "1HZ10V",   name: "Volatility 10 (1s)",  short: "V10 1s",  decimals: 2 },
+  { symbol: "1HZ25V",   name: "Volatility 25 (1s)",  short: "V25 1s",  decimals: 2 },
+  { symbol: "1HZ50V",   name: "Volatility 50 (1s)",  short: "V50 1s",  decimals: 2 },
+  { symbol: "1HZ75V",   name: "Volatility 75 (1s)",  short: "V75 1s",  decimals: 2 },
   { symbol: "1HZ100V",  name: "Volatility 100 (1s)", short: "V100 1s", decimals: 2 }
 ];
 
-const TICK_WINDOW = 100; // Analyze last 100 ticks per market
+const TICK_WINDOW = 100;   // sparkline window
+const MOMENTUM_WINDOW = 20;
+const MIN_TICKS = 20;      // minimum ticks before analysis
 
 const state = {};
 MARKETS.forEach(m => {
   state[m.symbol] = {
     digits: new Array(10).fill(0),
-    ticks: [],          // raw prices for sparkline
-    prices: [],         // for momentum
+    ticks: [],
+    prices: [],
     total: 0,
     lastQuote: null,
     lastDigit: null,
-    decimals: m.decimals
+    decimals: m.decimals,
+    prevScore: null
   };
 });
 
@@ -37,17 +40,17 @@ let reqId = 1;
 let totalTicksAll = 0;
 
 // ---- DOM ----
-const statusDot = document.getElementById("statusDot");
-const statusText = document.getElementById("statusText");
-const marketGrid = document.getElementById("marketGrid");
+const statusDot    = document.getElementById("statusDot");
+const statusText   = document.getElementById("statusText");
+const marketGrid   = document.getElementById("marketGrid");
 const totalTicksEl = document.getElementById("totalTicks");
-const mostVolatileEl = document.getElementById("mostVolatile");
-const strongestTrendEl = document.getElementById("strongestTrend");
-const tickerEl = document.getElementById("ticker");
-const vixBar = document.getElementById("vixBar");
-const vixValue = document.getElementById("vixValue");
-const momentumList = document.getElementById("momentumList");
-const anomalyList = document.getElementById("anomalyList");
+const tickerEl     = document.getElementById("ticker");
+
+const topBullEl    = document.getElementById("topBullSignal");
+const topBearEl    = document.getElementById("topBearSignal");
+const rankingEl    = document.getElementById("rankingList");
+const riskEl       = document.getElementById("riskList");
+const regimeEl     = document.getElementById("regimeList");
 
 // ---- BUILD CARDS ----
 function buildCards() {
@@ -60,13 +63,21 @@ function buildCards() {
         </div>
         <div class="card-ticks" id="ticks-${m.symbol}">0</div>
       </div>
+
+      <div class="card-score-row">
+        <span class="score-label">Signal</span>
+        <span class="score-value weak" id="score-${m.symbol}">0</span>
+      </div>
+
       <div class="card-price-row">
         <div class="card-price" id="price-${m.symbol}">—</div>
         <div class="card-digit" id="digit-${m.symbol}">—</div>
       </div>
+
       <div class="sparkline-wrap">
         <canvas class="sparkline-canvas" id="spark-${m.symbol}"></canvas>
       </div>
+
       <div class="digit-table">
         <div class="digit-col hot">
           <div class="digit-label">🔥 Hot</div>
@@ -98,7 +109,8 @@ function connect() {
   };
 
   ws.onmessage = (event) => {
-    const data = JSON.parse(event.data);
+    let data;
+    try { data = JSON.parse(event.data); } catch { return; }
     if (data.error) { console.warn("Deriv:", data.error.message); return; }
     if (data.msg_type === "tick" && data.tick) handleTick(data.tick);
   };
@@ -129,19 +141,106 @@ function handleTick(tick) {
   s.lastDigit = lastDigit;
   totalTicksAll++;
 
-  // Store for sparkline & momentum
   s.ticks.push(quoteNum);
   if (s.ticks.length > TICK_WINDOW) s.ticks.shift();
 
   s.prices.push(quoteNum);
-  if (s.prices.length > 20) s.prices.shift(); // momentum window
+  if (s.prices.length > MOMENTUM_WINDOW) s.prices.shift();
 
   renderCard(symbol);
   renderGlobal();
   renderSidebar();
 }
 
-// ---- RENDER CARD ----
+// ============================================
+//  ANALYSIS HELPERS
+// ============================================
+
+// Momentum % change over window
+function momentumPct(s) {
+  if (s.prices.length < 10) return 0;
+  const first = s.prices[0];
+  const last  = s.prices[s.prices.length - 1];
+  if (!first) return 0;
+  return ((last - first) / first) * 100;
+}
+
+// Digit bias: how far the hottest digit is from 10%
+function digitBias(s) {
+  if (s.total < MIN_TICKS) return { hotDigit: null, hotPct: 0, coldDigit: null, coldPct: 0, bias: 0 };
+  const pcts = s.digits.map(c => (c / s.total) * 100);
+  const hotPct = Math.max(...pcts);
+  const coldPct = Math.min(...pcts);
+  const hotDigit = pcts.indexOf(hotPct);
+  const coldDigit = pcts.indexOf(coldPct);
+  // bias = max deviation from 10 (0..90)
+  const bias = Math.max(hotPct - 10, 10 - coldPct);
+  return { hotDigit, hotPct, coldDigit, coldPct, bias };
+}
+
+// Volatility: stddev of digit distribution (0..~)
+function digitStdDev(s) {
+  if (s.total < MIN_TICKS) return 0;
+  const pcts = s.digits.map(c => (c / s.total) * 100);
+  const variance = pcts.reduce((sum, p) => sum + Math.pow(p - 10, 2), 0) / 10;
+  return Math.sqrt(variance);
+}
+
+// Price volatility (relative range)
+function priceVolatility(s) {
+  if (s.ticks.length < MIN_TICKS) return 0;
+  const min = Math.min(...s.ticks);
+  const max = Math.max(...s.ticks);
+  if (!min) return 0;
+  return ((max - min) / min) * 100;
+}
+
+// Combined signal score (-100..+100)
+function signalScore(s) {
+  if (s.total < MIN_TICKS) return { score: 0, label: "weak" };
+  const mom = momentumPct(s);
+  const bias = digitBias(s);
+  const std = digitStdDev(s);
+
+  // Momentum contribution (-60..+60)
+  const momScore = Math.max(-60, Math.min(60, mom * 20));
+
+  // Digit bias contribution: if hot digit is high digit (5-9) => bullish, low digit (0-4) => bearish
+  let biasScore = 0;
+  if (bias.hotDigit !== null) {
+    const dir = bias.hotDigit >= 5 ? 1 : -1;
+    biasScore = dir * Math.min(30, bias.bias * 6);
+  }
+
+  // Volatility dampener: high volatility reduces confidence
+  const dampen = std > 3 ? 0.6 : std > 2 ? 0.8 : 1;
+
+  let score = (momScore + biasScore) * dampen;
+  score = Math.max(-100, Math.min(100, score));
+
+  let label = "weak";
+  if (score >= 40) label = "strong-bull";
+  else if (score >= 15) label = "bull";
+  else if (score <= -40) label = "strong-bear";
+  else if (score <= -15) label = "bear";
+
+  return { score: Math.round(score), label };
+}
+
+// Volatility regime label
+function volatilityRegime(s) {
+  if (s.total < MIN_TICKS) return "medium";
+  const pv = priceVolatility(s);
+  const std = digitStdDev(s);
+  const combined = pv * 0.5 + std * 5;
+  if (combined < 1.5) return "low";
+  if (combined < 4) return "medium";
+  return "high";
+}
+
+// ============================================
+//  RENDER CARD
+// ============================================
 function renderCard(symbol) {
   const s = state[symbol];
   const card = document.getElementById(`card-${symbol}`);
@@ -151,13 +250,12 @@ function renderCard(symbol) {
 
   const priceEl = document.getElementById(`price-${symbol}`);
   const digitEl = document.getElementById(`digit-${symbol}`);
-  
+
   if (s.lastQuote !== null) {
     priceEl.textContent = s.lastQuote;
     digitEl.textContent = s.lastDigit;
-    
-    // Hot/Cold digit highlight on the main badge
-    if (s.total >= 20) {
+
+    if (s.total >= MIN_TICKS) {
       const pct = (s.digits[s.lastDigit] / s.total) * 100;
       digitEl.className = "card-digit";
       if (pct > 13) digitEl.classList.add("hot");
@@ -167,9 +265,29 @@ function renderCard(symbol) {
 
   drawSparkline(symbol);
 
-  if (s.total < 20) {
-    document.getElementById(`hot-${symbol}`).innerHTML = `<span class="digit-empty">${20 - s.total} more ticks…</span>`;
-    document.getElementById(`cold-${symbol}`).innerHTML = `<span class="digit-empty">${20 - s.total} more ticks…</span>`;
+  // ---- Signal score ----
+  const scoreEl = document.getElementById(`score-${symbol}`);
+  if (scoreEl) {
+    const { score, label } = signalScore(s);
+    scoreEl.textContent = (score > 0 ? "+" : "") + score;
+    scoreEl.className = "score-value";
+    if (label === "strong-bull") scoreEl.classList.add("strong-bull");
+    else if (label === "strong-bear") scoreEl.classList.add("strong-bear");
+    else if (label === "bull") scoreEl.classList.add("strong-bull");
+    else if (label === "bear") scoreEl.classList.add("strong-bear");
+    else scoreEl.classList.add("weak");
+
+    // Card border tint
+    card.classList.remove("bull", "bear", "anomaly");
+    if (label.includes("bull")) card.classList.add("bull");
+    else if (label.includes("bear")) card.classList.add("bear");
+  }
+
+  // ---- Hot/Cold digits ----
+  if (s.total < MIN_TICKS) {
+    const remain = MIN_TICKS - s.total;
+    document.getElementById(`hot-${symbol}`).innerHTML  = `<span class="digit-empty">${remain} more ticks…</span>`;
+    document.getElementById(`cold-${symbol}`).innerHTML = `<span class="digit-empty">${remain} more ticks…</span>`;
     return;
   }
 
@@ -177,19 +295,18 @@ function renderCard(symbol) {
     .map((count, digit) => ({ digit, pct: (count / s.total) * 100 }))
     .sort((a, b) => b.pct - a.pct);
 
-  const hot = sorted.slice(0, 3);
+  const hot  = sorted.slice(0, 3);
   const cold = sorted.slice(-3).reverse();
 
-  document.getElementById(`hot-${symbol}`).innerHTML = hot
-    .map(h => `<span class="digit-pill">${h.digit} · ${h.pct.toFixed(0)}%</span>`).join("");
-  document.getElementById(`cold-${symbol}`).innerHTML = cold
-    .map(c => `<span class="digit-pill">${c.digit} · ${c.pct.toFixed(0)}%</span>`).join("");
+  document.getElementById(`hot-${symbol}`).innerHTML =
+    hot.map(h => `<span class="digit-pill">${h.digit} · ${h.pct.toFixed(0)}%</span>`).join("");
+  document.getElementById(`cold-${symbol}`).innerHTML =
+    cold.map(c => `<span class="digit-pill">${c.digit} · ${c.pct.toFixed(0)}%</span>`).join("");
 
   // Anomaly flag
   const maxPct = sorted[0].pct;
   const minPct = sorted[sorted.length - 1].pct;
   if (maxPct > 15 || minPct < 5) card.classList.add("anomaly");
-  else card.classList.remove("anomaly");
 }
 
 // ---- SPARKLINE ----
@@ -203,7 +320,7 @@ function drawSparkline(symbol) {
   const dpr = window.devicePixelRatio || 1;
 
   if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
-    canvas.width = Math.floor(rect.width * dpr);
+    canvas.width  = Math.floor(rect.width * dpr);
     canvas.height = Math.floor(rect.height * dpr);
   }
 
@@ -219,14 +336,13 @@ function drawSparkline(symbol) {
   const chartW = w - pad * 2;
   const chartH = h - pad * 2;
 
-  // Area fill
+  const xAt = i => pad + (i / (s.ticks.length - 1)) * chartW;
+  const yAt = p => pad + (1 - (p - min) / range) * chartH;
+
+  // Area
   ctx.beginPath();
   ctx.moveTo(pad, h - pad);
-  s.ticks.forEach((price, i) => {
-    const x = pad + (i / (s.ticks.length - 1)) * chartW;
-    const y = pad + (1 - (price - min) / range) * chartH;
-    ctx.lineTo(x, y);
-  });
+  s.ticks.forEach((p, i) => ctx.lineTo(xAt(i), yAt(p)));
   ctx.lineTo(pad + chartW, h - pad);
   ctx.closePath();
   ctx.fillStyle = "rgba(34, 211, 238, 0.08)";
@@ -234,134 +350,149 @@ function drawSparkline(symbol) {
 
   // Line
   ctx.beginPath();
-  s.ticks.forEach((price, i) => {
-    const x = pad + (i / (s.ticks.length - 1)) * chartW;
-    const y = pad + (1 - (price - min) / range) * chartH;
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  s.ticks.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(xAt(i), yAt(p));
+    else ctx.lineTo(xAt(i), yAt(p));
   });
   ctx.strokeStyle = "#22d3ee";
   ctx.lineWidth = 1.5;
   ctx.stroke();
 }
 
-// ---- GLOBAL STATS ----
+// ============================================
+//  GLOBAL STATS  (summary tiles)
+// ============================================
 function renderGlobal() {
   totalTicksEl.textContent = totalTicksAll.toLocaleString();
 
-  // Most volatile market (highest standard deviation of digit percentages)
-  let mostVolatile = "—";
-  let maxVol = 0;
-  let strongestTrend = "—";
-  let maxMomentum = 0;
+  let bestBull = { score: 0, sym: null };
+  let bestBear = { score: 0, sym: null };
 
   MARKETS.forEach(m => {
     const s = state[m.symbol];
-    if (s.total >= 20) {
-      const pcts = s.digits.map(c => (c / s.total) * 100);
-      const mean = 10;
-      const variance = pcts.reduce((sum, p) => sum + Math.pow(p - mean, 2), 0) / 10;
-      const stdDev = Math.sqrt(variance);
-      if (stdDev > maxVol) {
-        maxVol = stdDev;
-        mostVolatile = m.short;
-      }
-    }
-
-    // Momentum
-    if (s.prices.length >= 10) {
-      const first = s.prices[0];
-      const last = s.prices[s.prices.length - 1];
-      const change = ((last - first) / first) * 100;
-      if (Math.abs(change) > Math.abs(maxMomentum)) {
-        maxMomentum = change;
-        strongestTrend = `${m.short} (${change > 0 ? "+" : ""}${change.toFixed(2)}%)`;
-      }
-    }
+    if (s.total < MIN_TICKS) return;
+    const { score } = signalScore(s);
+    if (score > bestBull.score) bestBull = { score, sym: m.short };
+    if (score < bestBear.score) bestBear = { score, sym: m.short };
   });
 
-  mostVolatileEl.textContent = mostVolatile;
-  strongestTrendEl.textContent = strongestTrend;
-  strongestTrendEl.style.color = maxMomentum > 0 ? "var(--green)" : "var(--red)";
+  topBullEl.textContent = bestBull.sym
+    ? `${bestBull.sym} (+${bestBull.score})`
+    : "—";
+  topBearEl.textContent = bestBear.sym
+    ? `${bestBear.sym} (${bestBear.score})`
+    : "—";
 }
 
-// ---- SIDEBAR RENDERING ----
+// ============================================
+//  SIDEBAR RENDERING
+// ============================================
 function renderSidebar() {
-  // 1. VIX (Volatility Index)
-  let totalVariance = 0;
-  let count = 0;
+  renderRanking();
+  renderRisk();
+  renderRegimes();
+  renderTicker();
+}
+
+// 🏆 CONFLUENCE RANKING
+function renderRanking() {
+  const ranked = MARKETS
+    .map(m => {
+      const s = state[m.symbol];
+      if (s.total < MIN_TICKS) return null;
+      const { score } = signalScore(s);
+      return { sym: m.short, score };
+    })
+    .filter(Boolean)
+    .sort((a, b) => Math.abs(b.score) - Math.abs(a.score))
+    .slice(0, 5);
+
+  if (ranked.length === 0) {
+    rankingEl.innerHTML = `<div class="rank-empty">Collecting data…</div>`;
+    return;
+  }
+
+  rankingEl.innerHTML = ranked.map((item, i) => {
+    const cls = item.score >= 15 ? "bull" : item.score <= -15 ? "bear" : "neutral";
+    return `
+      <div class="rank-item">
+        <div class="rank-num">${i + 1}</div>
+        <div class="rank-sym">${item.sym}</div>
+        <div class="rank-score ${cls}">${item.score > 0 ? "+" : ""}${item.score}</div>
+      </div>
+    `;
+  }).join("");
+}
+
+// ⚠️ RISK & ANOMALY ALERTS
+function renderRisk() {
+  const alerts = [];
   MARKETS.forEach(m => {
     const s = state[m.symbol];
-    if (s.total >= 20) {
-      const pcts = s.digits.map(c => (c / s.total) * 100);
-      const variance = pcts.reduce((sum, p) => sum + Math.pow(p - 10, 2), 0) / 10;
-      totalVariance += Math.sqrt(variance);
-      count++;
+    if (s.total < MIN_TICKS) return;
+    const b = digitBias(s);
+    if (b.hotPct > 15) {
+      alerts.push({ sym: m.short, detail: `Digit ${b.hotDigit} at ${b.hotPct.toFixed(0)}%`, level: "danger" });
+    } else if (b.coldPct < 5) {
+      alerts.push({ sym: m.short, detail: `Digit ${b.coldDigit} at ${b.coldPct.toFixed(0)}%`, level: "danger" });
+    } else if (b.hotPct > 13 || b.coldPct < 7) {
+      alerts.push({ sym: m.short, detail: `Digit ${b.hotDigit} skew ${b.hotPct.toFixed(0)}%`, level: "warn" });
     }
   });
-  const vix = count > 0 ? (totalVariance / count) : 0;
-  const vixPercent = Math.min((vix / 5) * 100, 100); // Scale 0-5 stdDev to 0-100%
-  vixBar.style.width = vixPercent + "%";
-  vixValue.textContent = vix.toFixed(1);
 
-  // 2. Momentum List
-  const momentumItems = MARKETS.map(m => {
-    const s = state[m.symbol];
-    if (s.prices.length < 10) return null;
-    const first = s.prices[0];
-    const last = s.prices[s.prices.length - 1];
-    const change = ((last - first) / first) * 100;
-    let dir = "neutral";
-    if (change > 0.01) dir = "bull";
-    else if (change < -0.01) dir = "bear";
-    return { sym: m.short, change, dir };
-  }).filter(Boolean).sort((a, b) => Math.abs(b.change) - Math.abs(a.change)).slice(0, 5);
+  // Sort: danger first
+  alerts.sort((a, b) => (a.level === b.level ? 0 : a.level === "danger" ? -1 : 1));
 
-  momentumList.innerHTML = momentumItems.map(item => `
-    <div class="momentum-item">
-      <span class="sym">${item.sym}</span>
-      <span class="dir ${item.dir}">${item.change > 0 ? "+" : ""}${item.change.toFixed(2)}%</span>
+  if (alerts.length === 0) {
+    riskEl.innerHTML = `<div class="risk-empty">No warnings. All markets look healthy.</div>`;
+    return;
+  }
+
+  riskEl.innerHTML = alerts.slice(0, 6).map(a => `
+    <div class="risk-item ${a.level === "warn" ? "warn" : ""}">
+      <span class="risk-sym">${a.sym}</span>
+      <span class="risk-detail">${a.detail}</span>
     </div>
   `).join("");
+}
 
-  // 3. Anomaly Detector
-  const anomalies = [];
-  MARKETS.forEach(m => {
+// 🌪️ VOLATILITY REGIMES
+function renderRegimes() {
+  const items = MARKETS.map(m => {
     const s = state[m.symbol];
-    if (s.total < 20) return;
-    const sorted = s.digits.map((c, d) => ({ d, pct: (c / s.total) * 100 })).sort((a, b) => b.pct - a.pct);
-    if (sorted[0].pct > 15) {
-      anomalies.push({ sym: m.short, detail: `Digit ${sorted[0].d} at ${sorted[0].pct.toFixed(0)}%` });
-    } else if (sorted[sorted.length - 1].pct < 5) {
-      anomalies.push({ sym: m.short, detail: `Digit ${sorted[sorted.length - 1].d} at ${sorted[sorted.length - 1].pct.toFixed(0)}%` });
-    }
-  });
+    if (s.total < MIN_TICKS) return null;
+    return { sym: m.short, regime: volatilityRegime(s) };
+  }).filter(Boolean);
 
-  anomalyList.innerHTML = anomalies.length > 0 
-    ? anomalies.map(a => `
-        <div class="anomaly-item">
-          <span class="sym">${a.sym}</span>
-          <span class="detail">${a.detail}</span>
-        </div>
-      `).join("")
-    : `<div class="anomaly-empty">No anomalies detected — all markets look normal.</div>`;
-
-  // 4. Ticker
-  if (totalTicksAll > 0) {
-    const tickerItems = MARKETS.map(m => {
-      const s = state[m.symbol];
-      if (!s.lastQuote) return "";
-      const dir = s.lastDigit >= 5 ? "up" : "down";
-      return `
-        <span class="ticker-item">
-          <span class="symbol">${m.short}</span>
-          <span class="price">${s.lastQuote}</span>
-          <span class="change ${dir}">${dir === "up" ? "▲" : "▼"}</span>
-        </span>
-      `;
-    }).join("");
-    // Duplicate for seamless loop
-    tickerEl.innerHTML = tickerItems + tickerItems;
+  if (items.length === 0) {
+    regimeEl.innerHTML = `<div class="regime-empty">Collecting data…</div>`;
+    return;
   }
+
+  regimeEl.innerHTML = items.map(item => `
+    <div class="regime-item">
+      <span class="regime-sym">${item.sym}</span>
+      <span class="regime-badge ${item.regime}">${item.regime}</span>
+    </div>
+  `).join("");
+}
+
+// Ticker
+function renderTicker() {
+  if (totalTicksAll === 0) return;
+  const items = MARKETS.map(m => {
+    const s = state[m.symbol];
+    if (!s.lastQuote) return "";
+    const dir = s.lastDigit >= 5 ? "up" : "down";
+    return `
+      <span class="ticker-item">
+        <span class="symbol">${m.short}</span>
+        <span class="price">${s.lastQuote}</span>
+        <span class="change ${dir}">${dir === "up" ? "▲" : "▼"}</span>
+      </span>
+    `;
+  }).join("");
+  tickerEl.innerHTML = items + items;
 }
 
 // ---- STATUS ----
@@ -376,7 +507,7 @@ function setStatus(state, text) {
 buildCards();
 connect();
 
-// Resize handler for sparklines
+// Resize handler
 let resizeTimer;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
