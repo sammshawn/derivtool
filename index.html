@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deriv Market Intelligence Terminal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ============ TOP NAVIGATION & TICKER ============ -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">📡</span>
+        Deriv Intelligence <span class="version">PRO</span>
+      </div>
+      <div class="ticker-wrap">
+        <div class="ticker" id="ticker">
+          <!-- Injected by JS -->
+        </div>
+      </div>
+      <div class="status-bar" id="statusBar">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Connecting...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ============ GLOBAL SUMMARY GRID ============ -->
+    <section class="summary-grid">
+      <div class="summary-tile">
+        <div class="label">Markets Monitored</div>
+        <div class="value" id="totalMarkets">10</div>
+      </div>
+      <div class="summary-tile">
+        <div class="label">Total Ticks Captured</div>
+        <div class="value" id="totalTicks">0</div>
+      </div>
+      <div class="summary-tile">
+        <div class="label">Most Volatile Market</div>
+        <div class="value small" id="mostVolatile">—</div>
+      </div>
+      <div class="summary-tile">
+        <div class="label">Strongest Trend</div>
+        <div class="value small green" id="strongestTrend">—</div>
+      </div>
+    </section>
+
+    <!-- ============ MAIN ANALYTICS AREA ============ -->
+    <div class="dashboard-layout">
+      
+      <!-- LEFT SIDE: MARKET CARDS -->
+      <div class="markets-area">
+        <div class="section-header">
+          <h2>Live Market Feed</h2>
+          <div class="legend">
+            <span class="legend-item"><span class="dot hot"></span> Hot</span>
+            <span class="legend-item"><span class="dot cold"></span> Cold</span>
+            <span class="legend-item"><span class="dot neutral"></span> Neutral</span>
+          </div>
+        </div>
+        <div class="market-grid" id="marketGrid">
+          <!-- Cards injected by JS -->
+        </div>
+      </div>
+
+      <!-- RIGHT SIDE: ADVANCED METRICS -->
+      <div class="sidebar-area">
+        
+        <!-- VOLATILITY INDEX -->
+        <div class="side-panel">
+          <h3>🌪️ Volatility Index (VIX)</h3>
+          <p class="panel-desc">Measures recent tick variance across all markets. Higher = more chaotic.</p>
+          <div class="vix-container">
+            <div class="vix-bar-wrap">
+              <div class="vix-bar" id="vixBar" style="width: 0%;"></div>
+            </div>
+            <div class="vix-value" id="vixValue">0.0</div>
+          </div>
+        </div>
+
+        <!-- MARKET MOMENTUM -->
+        <div class="side-panel">
+          <h3>🚀 Market Momentum</h3>
+          <p class="panel-desc">Bullish vs Bearish pressure based on recent 20-tick movement.</p>
+          <div class="momentum-list" id="momentumList">
+            <!-- Injected by JS -->
+          </div>
+        </div>
+
+        <!-- DANGER ZONE -->
+        <div class="side-panel">
+          <h3>⚠️ Anomaly Detector</h3>
+          <p class="panel-desc">Markets showing highly unusual digit bias.</p>
+          <div class="anomaly-list" id="anomalyList">
+            <!-- Injected by JS -->
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ============ FOOTER ============ -->
+    <footer class="footer">
+      <p>Deriv Market Intelligence Terminal · Real-time WebSocket Analysis</p>
+      <p class="muted">Statistical analysis only. Past performance does not guarantee future results.</p>
+    </footer>
+
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
